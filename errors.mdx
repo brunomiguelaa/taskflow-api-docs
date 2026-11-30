@@ -1,0 +1,104 @@
+---
+title: "Errors & Troubleshooting"
+sidebarTitle: "Errors & Troubleshooting"
+description: "Resolve 400, 401, and 404 API errors, inspect the standard JSON error schema, and configure cold start timeouts."
+---
+
+TaskFlow uses standard HTTP status codes so your client can distinguish successful calls (`200 OK`, `201 Created`) from client-side mistakes (`4xx`).
+
+## Standard Error Format
+
+Every failed request returns a JSON object with two fields:
+
+```json
+{
+  "error": "Bad Request",
+  "message": "Invalid status 'completed'. Allowed values are: pending, in_progress, done."
+}
+```
+
+- **`error`**: Short error category matching the HTTP status text (`Bad Request`, `Unauthorized`, or `Not Found`).
+- **`message`**: Specific explanation of what failed so you can pinpoint the fix immediately.
+
+## Troubleshooting Reference
+
+| Status Code | Error Type | Why it happens | How to fix it |
+| :--- | :--- | :--- | :--- |
+| `400 Bad Request` | `Bad Request` | A required field is missing (`name` on `POST /projects`, or `project_id` / `title` on `POST /tasks`), the `PATCH` body is empty, JSON is malformed, or `status` is not an allowed value (for example, `completed`). | Set `Content-Type: application/json`, pass non-empty strings for all required fields, include at least one field in `PATCH`, and use only `pending`, `in_progress`, or `done` for `status`. |
+| `401 Unauthorized` | `Unauthorized` | The `Authorization` header is missing, omits the `Bearer ` prefix, or contains an invalid API key. | Send `Authorization: Bearer <api_key>` on every request and verify your environment variable contains no extra spaces or newlines. See [Authentication](/authentication). |
+| `404 Not Found` | `Not Found` | The `project_id` does not match an existing project, or the `task_id` does not exist (or was already deleted). | Verify the exact UUID returned by `POST /projects` or `POST /tasks`, and create the parent project before calling `POST /tasks` or `GET /projects/{project_id}/tasks`. |
+
+### Example Error Payloads
+
+<CodeGroup>
+  ```json 400 — Missing field
+  {
+    "error": "Bad Request",
+    "message": "The 'name' field is required and must be a non-empty string."
+  }
+  ```
+
+  ```json 400 — Invalid status
+  {
+    "error": "Bad Request",
+    "message": "Invalid status 'completed'. Allowed values are: pending, in_progress, done."
+  }
+  ```
+
+  ```json 401 — Unauthorized
+  {
+    "error": "Unauthorized",
+    "message": "Missing or invalid API key. Provide a valid key in the Authorization header as: Bearer <api_key>"
+  }
+  ```
+
+  ```json 404 — Not Found
+  {
+    "error": "Not Found",
+    "message": "No project found with project_id 'abc123'. Create a project first using POST /projects."
+  }
+  ```
+</CodeGroup>
+
+## Handling Cold Start Timeouts
+
+TaskFlow runs on a Render instance that spins down after idle periods. The first request after inactivity can take **up to 60 seconds** to wake the server, causing clients with shorter default timeouts (10–30 seconds) to fail prematurely.
+
+Configure your HTTP client with a timeout of **at least 60 seconds**:
+
+<CodeGroup>
+  ```bash cURL
+  curl --max-time 60 -X GET \
+    "https://test-writechoice.onrender.com/projects/a1b2c3d4-e5f6-7890-abcd-ef1234567890/tasks" \
+    -H "Authorization: Bearer tf-live-4a8f2c1e9b3d7e6a"
+  ```
+
+  ```javascript JavaScript
+  const response = await fetch(
+    "https://test-writechoice.onrender.com/projects/a1b2c3d4-e5f6-7890-abcd-ef1234567890/tasks",
+    {
+      method: "GET",
+      headers: {
+        Authorization: "Bearer tf-live-4a8f2c1e9b3d7e6a",
+      },
+      signal: AbortSignal.timeout(60_000), // 60 seconds
+    }
+  );
+  ```
+
+  ```python Python
+  import requests
+
+  response = requests.get(
+      "https://test-writechoice.onrender.com/projects/a1b2c3d4-e5f6-7890-abcd-ef1234567890/tasks",
+      headers={
+          "Authorization": "Bearer tf-live-4a8f2c1e9b3d7e6a",
+      },
+      timeout=60,  # 60 seconds
+  )
+  ```
+</CodeGroup>
+
+<Tip>
+  In automated test suites or scheduled jobs, retry once on connection timeout so cold starts never trigger false alarms.
+</Tip>

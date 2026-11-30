@@ -1,0 +1,86 @@
+---
+title: "Core Concepts & Workflow"
+sidebarTitle: "Core Concepts & Workflow"
+description: "Understand the Projects to Tasks hierarchy, endpoint dependencies, valid task statuses, and TaskFlow conventions."
+---
+
+TaskFlow organizes work in a clean two-level hierarchy: **Projects** contain **Tasks**.
+
+Every endpoint depends on IDs created earlier in the lifecycle, so follow the sequence below to avoid `400` and `404` errors.
+
+## Resource Hierarchy: Projects → Tasks
+
+- **Project**: A top-level container with a `name`, optional `description`, and server-generated `project_id`.
+- **Task**: A unit of work tied to one parent project via `project_id`, with a server-generated `task_id`, `title`, optional `description`, and `status`.
+
+Keep three rules in mind when integrating:
+
+1. Create a **project** before creating or listing tasks.
+2. Create a **task** before updating or deleting it.
+3. Persist every returned `project_id` in your own database — TaskFlow does not offer a `GET /projects` endpoint.
+
+## End-to-End Endpoint Workflow
+
+This flowchart maps how IDs returned by creation endpoints unlock every downstream operation:
+
+```mermaid
+flowchart TD
+    CreateProject["POST /projects (Create a project)"]
+    CreateTask["POST /tasks (Create a task)"]
+    ListTasks["GET /projects/{project_id}/tasks (List tasks)"]
+    UpdateTask["PATCH /tasks/{task_id} (Update a task)"]
+    DeleteTask["DELETE /tasks/{task_id} (Delete a task)"]
+
+    CreateProject -->|"Returns project_id"| CreateTask
+    CreateProject -->|"Returns project_id"| ListTasks
+    CreateTask -->|"Returns task_id"| UpdateTask
+    CreateTask -->|"Returns task_id"| DeleteTask
+    CreateTask -.->|"Appears in task list"| ListTasks
+```
+
+## Valid Task Statuses
+
+New tasks always start as `pending`. Update a task's progress with `PATCH /tasks/{task_id}` using one of three allowed values:
+
+| Status | Meaning | When to set it |
+| :--- | :--- | :--- |
+| `pending` | Not started yet. | Assigned automatically on creation, or set when you pause or reopen work. |
+| `in_progress` | Actively being worked on. | Set when a teammate or background worker picks up the task. |
+| `done` | Completed. | Set once all work on the task is finished. |
+
+<Warning>
+  **Only `pending`, `in_progress`, and `done` are valid.** Sending any other value — such as `completed`, `todo`, or `closed` — fails validation with `400 Bad Request`.
+</Warning>
+
+## API Conventions
+
+### UUID Identifiers
+
+TaskFlow generates every `project_id` and `task_id` automatically as a **UUID string** (for example, `a1b2c3d4-e5f6-7890-abcd-ef1234567890`). Custom client-supplied IDs are not supported.
+
+### ISO 8601 UTC Timestamps
+
+All timestamps use **ISO 8601 UTC** (`YYYY-MM-DDTHH:mm:ss.sssZ`, for example, `2025-05-12T10:35:00.000Z`):
+
+- **`created_at`**: Returned on both projects and tasks. Set once at creation and never modified.
+- **`updated_at`**: Returned on tasks. Starts equal to `created_at` and updates whenever `PATCH /tasks/{task_id}` succeeds.
+
+### Partial Updates via `PATCH`
+
+`PATCH /tasks/{task_id}` updates only the fields you send. Include at least one of `status`, `title`, or `description` — all omitted fields stay unchanged.
+
+### Deletion Returns `200 OK`
+
+`DELETE /tasks/{task_id}` permanently removes a task and cannot be undone.
+
+<Note>
+  Instead of returning `204 No Content`, TaskFlow responds with **`200 OK`** and a JSON confirmation message:
+
+  ```json
+  {
+    "message": "Task 'f9e8d7c6-b5a4-3210-fedc-ba9876543210' was successfully deleted."
+  }
+  ```
+
+  Check for HTTP `200` (or `response.ok`) and parse the JSON body when handling deletions.
+</Note>

@@ -1,0 +1,48 @@
+---
+title: "TaskFlow API Overview"
+sidebarTitle: "Overview"
+description: "Create projects and manage tasks programmatically with the TaskFlow REST API."
+---
+
+Build project and task workflows in minutes with the TaskFlow REST API.
+
+Use five predictable JSON endpoints to create projects, add tasks, list work in progress, update statuses, and remove completed items.
+
+## Base URL
+
+Send every API request over HTTPS to the production base URL:
+
+```text
+https://test-writechoice.onrender.com
+```
+
+Append resource paths directly without adding an extra slash (for example, `https://test-writechoice.onrender.com/projects`).
+
+<Note>
+  **Cold start latency:** TaskFlow runs on a Render instance that spins down when idle. Your first request after inactivity can take **up to 60 seconds** while the server wakes up. Set your HTTP client timeout to at least 60 seconds — see [Handling Cold Start Timeouts](/errors#handling-cold-start-timeouts).
+</Note>
+
+## Workflow at a Glance
+
+TaskFlow uses a strict **Projects → Tasks** hierarchy where each step builds on the IDs returned before it:
+
+1. **Create a project** (`POST /projects`) and save the returned `project_id`.
+2. **Add tasks** (`POST /tasks`) using that `project_id` and save each `task_id`.
+3. **List, update, or delete tasks** (`GET`, `PATCH`, `DELETE`) as work moves from `pending` to `done`.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="End-to-End Quickstart" icon="rocket" href="/quickstart">
+    Make your first API call and complete the full 5-endpoint flow in under 5 minutes.
+  </Card>
+  <Card title="Authentication" icon="key" href="/authentication">
+    Send your Bearer API key in the Authorization header and protect production secrets.
+  </Card>
+  <Card title="Core Concepts & Workflow" icon="workflow" href="/concepts">
+    Review the Projects → Tasks data model, valid statuses, and response conventions.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/create-a-project">
+    Explore every schema and send live requests in the interactive API Playground.
+  </Card>
+</CardGroup>

@@ -1,0 +1,30 @@
+---
+title: "Changelog"
+sidebarTitle: "Changelog"
+description: "Release history, new endpoints, and platform updates for the TaskFlow API."
+---
+
+Track releases, endpoint additions, and infrastructure notes for the TaskFlow API.
+
+<Update label="v1.0.0" description="Initial Release" tags={["Release", "API"]}>
+  ### TaskFlow API v1.0.0
+
+  We have launched the first stable version of the TaskFlow REST API for managing projects and tasks over HTTPS with JSON payloads.
+
+  #### Endpoints launched
+
+  - **`POST /projects`** — Create a project and receive a server-generated UUID (`project_id`).
+  - **`POST /tasks`** — Create a task inside an existing project with a default status of `pending`.
+  - **`GET /projects/{project_id}/tasks`** — Retrieve all tasks belonging to a project along with a `total` count.
+  - **`PATCH /tasks/{task_id}`** — Partially update a task's `status`, `title`, or `description`.
+  - **`DELETE /tasks/{task_id}`** — Permanently delete a task and receive a `200 OK` JSON confirmation payload.
+
+  #### Authentication & error handling
+
+  - Added Bearer token authentication via the `Authorization: Bearer <api_key>` header across all endpoints.
+  - Standardized all error responses (`400`, `401`, `404`) to `{ "error": "...", "message": "..." }`.
+
+  <Note>
+    **Hosting & cold starts:** TaskFlow API `v1.0.0` runs on Render (`https://test-writechoice.onrender.com`). After an idle period, the first request can take up to **60 seconds** while the instance wakes up. Configure a 60-second client timeout — see [Handling Cold Start Timeouts](/errors#handling-cold-start-timeouts).
+  </Note>
+</Update>
